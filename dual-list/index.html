@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>Dual List — voice to-do</title>
+<link rel="stylesheet" href="styles.css" />
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎙️</text></svg>" />
+</head>
+<body>
+  <header class="topbar">
+    <h1 class="brand">Dual&nbsp;List</h1>
+
+    <div class="capture">
+      <button id="mic" class="mic" type="button" aria-live="polite">
+        <span class="mic-dot" aria-hidden="true"></span>
+        <span class="mic-label">Hold to talk</span>
+      </button>
+      <form id="quick-add" class="quick-add" autocomplete="off">
+        <input id="quick-input" type="text" placeholder="…or type it: “call the plumber, and later renew passport”" aria-label="Add to-do items" />
+        <button type="submit" class="ghost">Add</button>
+      </form>
+      <label class="target">
+        <span>Default list</span>
+        <select id="default-bucket">
+          <option value="today">Today</option>
+          <option value="next">Next</option>
+          <option value="later">Later</option>
+        </select>
+      </label>
+    </div>
+
+    <button id="open-settings" class="ghost icon" type="button" title="Transcription settings" aria-label="Transcription settings">⚙</button>
+  </header>
+
+  <p id="status" class="status" role="status"></p>
+
+  <main id="board" class="board">
+    <section class="list" data-bucket="today">
+      <header class="list-head"><h2>Today</h2><span class="count" data-count="today">0</span></header>
+      <ul class="cards" data-cards="today"></ul>
+    </section>
+    <section class="list" data-bucket="next">
+      <header class="list-head"><h2>Next</h2><span class="count" data-count="next">0</span></header>
+      <ul class="cards" data-cards="next"></ul>
+    </section>
+    <section class="list" data-bucket="later">
+      <header class="list-head"><h2>Later</h2><span class="count" data-count="later">0</span></header>
+      <ul class="cards" data-cards="later"></ul>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <span>Drag cards between lists, or focus one and press <kbd>Alt</kbd>+<kbd>←</kbd>/<kbd>→</kbd>/<kbd>↑</kbd>/<kbd>↓</kbd>.</span>
+    <button id="clear-done" class="ghost" type="button">Clear done</button>
+  </footer>
+
+  <dialog id="settings" class="settings">
+    <form method="dialog">
+      <h2>Transcription</h2>
+      <p class="hint">Speech goes to a Whisper-compatible <code>/audio/transcriptions</code> endpoint. Leave the key blank to fall back to the browser’s built-in speech recognition.</p>
+      <label>Endpoint base URL
+        <input id="set-base" type="url" placeholder="https://api.openai.com/v1" />
+      </label>
+      <label>API key
+        <input id="set-key" type="password" placeholder="sk-…  (stored in this browser only)" />
+      </label>
+      <label>Model
+        <input id="set-model" type="text" placeholder="whisper-1" />
+      </label>
+      <p class="hint">Point the base URL at a local <code>whisper.cpp</code> / <code>faster-whisper</code> server to keep audio on your machine — the key can stay empty there.</p>
+      <menu>
+        <button value="cancel" class="ghost">Cancel</button>
+        <button id="save-settings" value="save" class="primary">Save</button>
+      </menu>
+    </form>
+  </dialog>
+
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>
