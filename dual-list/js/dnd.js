@@ -1,19 +1,28 @@
-// Pointer-based drag and drop: one code path for mouse, pen, and touch.
-// A placeholder holds the gap so the drop index is read straight off the DOM.
+// Pointer-based drag and drop: one code path for mouse, pen and touch.
+// A placeholder holds the gap, so the drop index is read straight off the DOM.
+//
+// On phones only one list is on screen, so the list tabs double as drop targets:
+// drag onto a tab to file the card there, or hover it briefly to switch lists and
+// place the card by hand.
 
-const THRESHOLD = 4; // px of movement before a press becomes a drag
+const THRESHOLD = 4;        // px of movement before a press becomes a drag
+const EDGE = 72;            // px from the board edge where auto-scroll kicks in
+const HOVER_SWITCH = 450;   // ms hovering a tab before it switches lists
 
-export function enableDragAndDrop(board, { onDrop, onCancel }) {
+export function enableDragAndDrop(board, { tabs, onDrop, onCancel, onShowBucket }) {
   let drag = null;
+  let frame = 0;
+  let hoverTimer = 0;
 
   const cardsIn = (list) => list.querySelector('.cards');
+  const listFor = (bucket) => board.querySelector(`.list[data-bucket="${bucket}"]`);
 
   function isInteractive(target) {
-    return Boolean(target.closest('button, input, textarea, select, a, [contenteditable="true"], [contenteditable="plaintext-only"]'));
+    return Boolean(target.closest('button, input, textarea, select, a, [contenteditable="true"]'));
   }
 
   function onPointerDown(event) {
-    if (event.button !== 0 && event.pointerType === 'mouse') return;
+    if (event.pointerType === 'mouse' && event.button !== 0) return;
     const card = event.target.closest('.card');
     if (!card) return;
 
@@ -26,9 +35,11 @@ export function enableDragAndDrop(board, { onDrop, onCancel }) {
       id: card.dataset.id,
       startX: event.clientX,
       startY: event.clientY,
+      y: event.clientY,
       lifted: false,
       list: null,
       placeholder: null,
+      tab: null,
       offsetX: 0,
       offsetY: 0,
     };
@@ -60,6 +71,8 @@ export function enableDragAndDrop(board, { onDrop, onCancel }) {
     drag.list.classList.add('drop-active');
     document.body.style.userSelect = 'none';
     drag.lifted = true;
+    navigator.vibrate?.(8);
+    frame = requestAnimationFrame(tick);
   }
 
   function moveTo(x, y) {
@@ -74,16 +87,47 @@ export function enableDragAndDrop(board, { onDrop, onCancel }) {
       lift(event);
     }
     event.preventDefault();
+    drag.y = event.clientY;
     moveTo(event.clientX, event.clientY);
 
     const under = document.elementFromPoint(event.clientX, event.clientY);
-    const list = under?.closest('.list');
-    if (list && list !== drag.list) {
-      drag.list.classList.remove('drop-active');
-      drag.list = list;
-      list.classList.add('drop-active');
+    const tab = under?.closest('.tab');
+    if (tab) {
+      hoverTab(tab);
+      return;
     }
-    reposition(event.clientY);
+    clearTab();
+
+    const list = under?.closest('.list');
+    if (list && list !== drag.list) showList(list);
+    reposition(drag.y);
+  }
+
+  function hoverTab(tab) {
+    if (drag.tab === tab) return;
+    clearTab();
+    drag.tab = tab;
+    tab.classList.add('drop-active');
+    // Linger on a tab and it opens that list, so the card can be placed precisely.
+    hoverTimer = setTimeout(() => {
+      const list = listFor(tab.dataset.tab);
+      if (!list || !drag) return;
+      onShowBucket?.(tab.dataset.tab);
+      showList(list);
+      cardsIn(list).append(drag.placeholder);
+    }, HOVER_SWITCH);
+  }
+
+  function clearTab() {
+    clearTimeout(hoverTimer);
+    drag.tab?.classList.remove('drop-active');
+    drag.tab = null;
+  }
+
+  function showList(list) {
+    drag.list?.classList.remove('drop-active');
+    drag.list = list;
+    list.classList.add('drop-active');
   }
 
   // Slot the placeholder before the first card whose midpoint sits below the cursor.
@@ -95,11 +139,28 @@ export function enableDragAndDrop(board, { onDrop, onCancel }) {
     else container.append(drag.placeholder);
   }
 
+  // Auto-scroll the board while a card is held near its top or bottom edge.
+  function tick() {
+    if (!drag?.lifted) return;
+    const rect = board.getBoundingClientRect();
+    let velocity = 0;
+    if (drag.y < rect.top + EDGE) velocity = -Math.ceil((rect.top + EDGE - drag.y) / 5);
+    else if (drag.y > rect.bottom - EDGE) velocity = Math.ceil((drag.y - (rect.bottom - EDGE)) / 5);
+
+    if (velocity && !drag.tab) {
+      const before = board.scrollTop;
+      board.scrollTop += velocity;
+      if (board.scrollTop !== before) reposition(drag.y);
+    }
+    frame = requestAnimationFrame(tick);
+  }
+
   function settle(session) {
     const { card, placeholder, list } = session;
     card.classList.remove('lifted');
     card.style.width = card.style.left = card.style.top = '';
     list?.classList.remove('drop-active');
+    session.tab?.classList.remove('drop-active');
     placeholder?.replaceWith(card);
     document.body.style.userSelect = '';
   }
@@ -110,8 +171,11 @@ export function enableDragAndDrop(board, { onDrop, onCancel }) {
     teardown();
     if (!session.lifted) return;
 
-    const bucket = session.list.dataset.bucket;
-    const index = [...cardsIn(session.list).children].indexOf(session.placeholder);
+    // Dropped straight onto a tab: file it at the end of that list.
+    const droppedOnTab = session.tab?.dataset.tab;
+    const bucket = droppedOnTab || session.list.dataset.bucket;
+    const index = droppedOnTab ? -1 : [...cardsIn(session.list).children].indexOf(session.placeholder);
+
     settle(session);
     onDrop(session.id, bucket, index);
   }
@@ -122,7 +186,7 @@ export function enableDragAndDrop(board, { onDrop, onCancel }) {
     teardown();
     if (!session.lifted) return;
     settle(session);
-    onCancel?.(); // repaint from state — the card is sitting wherever it was dropped
+    onCancel?.(); // repaint from state — the card is sitting wherever it was released
   }
 
   function onEscape(event) {
@@ -133,6 +197,8 @@ export function enableDragAndDrop(board, { onDrop, onCancel }) {
   }
 
   function teardown() {
+    clearTimeout(hoverTimer);
+    cancelAnimationFrame(frame);
     drag = null;
     window.removeEventListener('pointermove', onPointerMove);
     window.removeEventListener('pointerup', onPointerUp);
@@ -141,4 +207,6 @@ export function enableDragAndDrop(board, { onDrop, onCancel }) {
   }
 
   board.addEventListener('pointerdown', onPointerDown);
+  // A press that starts on a tab is a tap, not a drag — nothing to hook there.
+  tabs?.addEventListener('contextmenu', (event) => drag?.lifted && event.preventDefault());
 }

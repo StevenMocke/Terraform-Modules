@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="Dual List">
+  <rect width="512" height="512" fill="#16161a"/>
+  <g>
+    <rect x="128" y="132" width="256" height="56" rx="28" fill="#e8785c"/>
+    <rect x="128" y="228" width="200" height="56" rx="28" fill="#8a8a92"/>
+    <rect x="128" y="324" width="152" height="56" rx="28" fill="#55555e"/>
+  </g>
+</svg>

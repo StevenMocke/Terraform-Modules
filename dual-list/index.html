@@ -3,72 +3,96 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-<title>Dual List — voice to-do</title>
+<title>Dual List</title>
+<meta name="description" content="Speak your to-dos and sort them into Today, Next and Later." />
+<meta name="color-scheme" content="light dark" />
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" />
+<meta name="theme-color" content="#16161a" media="(prefers-color-scheme: dark)" />
+
+<link rel="manifest" href="manifest.webmanifest" />
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml" />
+<link rel="apple-touch-icon" href="icons/icon-180.png" />
+<meta name="mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-title" content="Dual List" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+
 <link rel="stylesheet" href="styles.css" />
-<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎙️</text></svg>" />
 </head>
 <body>
   <header class="topbar">
     <h1 class="brand">Dual&nbsp;List</h1>
-
-    <div class="capture">
-      <button id="mic" class="mic" type="button" aria-live="polite">
-        <span class="mic-dot" aria-hidden="true"></span>
-        <span class="mic-label">Hold to talk</span>
-      </button>
-      <form id="quick-add" class="quick-add" autocomplete="off">
-        <input id="quick-input" type="text" placeholder="…or type it: “call the plumber, and later renew passport”" aria-label="Add to-do items" />
-        <button type="submit" class="ghost">Add</button>
-      </form>
-      <label class="target">
-        <span>Default list</span>
-        <select id="default-bucket">
-          <option value="today">Today</option>
-          <option value="next">Next</option>
-          <option value="later">Later</option>
-        </select>
-      </label>
+    <div class="topbar-actions">
+      <button id="install" class="ghost" type="button" hidden>Install</button>
+      <button id="clear-done" class="ghost" type="button">Clear done</button>
+      <button id="open-settings" class="ghost icon" type="button" title="Transcription settings" aria-label="Transcription settings">⚙</button>
     </div>
-
-    <button id="open-settings" class="ghost icon" type="button" title="Transcription settings" aria-label="Transcription settings">⚙</button>
   </header>
+
+  <nav id="tabs" class="tabs" role="tablist" aria-label="Lists">
+    <button class="tab is-active" role="tab" type="button" data-tab="today" aria-selected="true" aria-controls="list-today">
+      Today <span class="tab-count" data-count="today">0</span>
+    </button>
+    <button class="tab" role="tab" type="button" data-tab="next" aria-selected="false" aria-controls="list-next">
+      Next <span class="tab-count" data-count="next">0</span>
+    </button>
+    <button class="tab" role="tab" type="button" data-tab="later" aria-selected="false" aria-controls="list-later">
+      Later <span class="tab-count" data-count="later">0</span>
+    </button>
+  </nav>
 
   <p id="status" class="status" role="status"></p>
 
   <main id="board" class="board">
-    <section class="list" data-bucket="today">
+    <section class="list is-active" id="list-today" data-bucket="today" role="tabpanel" aria-label="Today">
       <header class="list-head"><h2>Today</h2><span class="count" data-count="today">0</span></header>
       <ul class="cards" data-cards="today"></ul>
     </section>
-    <section class="list" data-bucket="next">
+    <section class="list" id="list-next" data-bucket="next" role="tabpanel" aria-label="Next">
       <header class="list-head"><h2>Next</h2><span class="count" data-count="next">0</span></header>
       <ul class="cards" data-cards="next"></ul>
     </section>
-    <section class="list" data-bucket="later">
+    <section class="list" id="list-later" data-bucket="later" role="tabpanel" aria-label="Later">
       <header class="list-head"><h2>Later</h2><span class="count" data-count="later">0</span></header>
       <ul class="cards" data-cards="later"></ul>
     </section>
   </main>
 
-  <footer class="footer">
-    <span>Drag cards between lists, or focus one and press <kbd>Alt</kbd>+<kbd>←</kbd>/<kbd>→</kbd>/<kbd>↑</kbd>/<kbd>↓</kbd>.</span>
-    <button id="clear-done" class="ghost" type="button">Clear done</button>
-  </footer>
+  <p class="hint desktop-only">Drag cards between lists, or focus one and press <kbd>Alt</kbd>+<kbd>←</kbd>/<kbd>→</kbd>/<kbd>↑</kbd>/<kbd>↓</kbd>.</p>
+
+  <div class="composer">
+    <button id="mic" class="mic" type="button">
+      <span class="mic-dot" aria-hidden="true"></span>
+      <span class="mic-label">Hold to talk</span>
+    </button>
+    <form id="quick-add" class="quick-add" autocomplete="off">
+      <input id="quick-input" type="text" enterkeyhint="done" placeholder="…or type it" aria-label="Add to-do items" />
+      <button type="submit" class="ghost">Add</button>
+    </form>
+    <label class="target">
+      <span class="target-label">Default</span>
+      <select id="default-bucket" aria-label="Default list for items with no time cue">
+        <option value="today">Today</option>
+        <option value="next">Next</option>
+        <option value="later">Later</option>
+      </select>
+    </label>
+  </div>
 
   <dialog id="settings" class="settings">
     <form method="dialog">
       <h2>Transcription</h2>
       <p class="hint">Speech goes to a Whisper-compatible <code>/audio/transcriptions</code> endpoint. Leave the key blank to fall back to the browser’s built-in speech recognition.</p>
       <label>Endpoint base URL
-        <input id="set-base" type="url" placeholder="https://api.openai.com/v1" />
+        <input id="set-base" type="url" inputmode="url" autocapitalize="off" autocomplete="off" spellcheck="false" placeholder="https://api.openai.com/v1" />
       </label>
       <label>API key
-        <input id="set-key" type="password" placeholder="sk-…  (stored in this browser only)" />
+        <input id="set-key" type="password" autocomplete="off" placeholder="sk-…  (stored on this device only)" />
       </label>
       <label>Model
-        <input id="set-model" type="text" placeholder="whisper-1" />
+        <input id="set-model" type="text" autocapitalize="off" autocomplete="off" spellcheck="false" placeholder="whisper-1" />
       </label>
-      <p class="hint">Point the base URL at a local <code>whisper.cpp</code> / <code>faster-whisper</code> server to keep audio on your machine — the key can stay empty there.</p>
+      <p class="hint">Point the base URL at a local <code>whisper.cpp</code> / <code>faster-whisper</code> server to keep audio on your own network — the key can stay empty there.</p>
       <menu>
         <button value="cancel" class="ghost">Cancel</button>
         <button id="save-settings" value="save" class="primary">Save</button>
